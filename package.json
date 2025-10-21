@@ -1,0 +1,13 @@
+{
+  "name": "revengers System",
+  "version": "1.0.0",
+  "description": "Revengers Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.23.2",
+    "dotenv": "^16.6.1"
+  }
+}
