@@ -848,7 +848,7 @@ client.on("guildMemberAdd", async (member) => {
 });
 
 // تسجيل الدخول
-client.once("clientReady", () => {
+client.once("ready", () => {
   console.log(`
  ▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄ ▄▄▄▄▄▄     ▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄ ▄▄   ▄▄ ▄▄▄▄▄▄  ▄▄▄ ▄▄▄▄▄▄▄ 
 █       █       █       █       █      █   █       █       █  █ █  █      ██   █       █
@@ -858,16 +858,19 @@ client.once("clientReady", () => {
  ▄▄▄▄▄█ █   █   █   █▄▄▄█   █▄▄▄█       █   ▄▄▄▄▄█ █ █   █ █       █       █   █       █
 █▄▄▄▄▄▄▄█▄▄▄█   █▄▄▄▄▄▄▄█▄▄▄▄▄▄▄█▄▄▄▄▄▄█   █▄▄▄▄▄▄▄█ █▄▄▄█ █▄▄▄▄▄▄▄█▄▄▄▄▄▄██▄▄▄█▄▄▄▄▄▄▄█
                 `);
-  console.log(`✅Bot is Ready! ${client.user.tag}!`);
-  console.log(`🔧Code by SPEED Studio`);
-  console.log(`🔗discord.gg/SP`);
+  console.log(`✅ Bot is Ready! ${client.user.tag}!`);
+  console.log(`🔧 Code by Tt3b - 0t90`);
+  console.log(`🔗 discord.gg/9vVsyM7J5h`);
 
-  // تسجيل الأمر
+  client.user.setPresence({
+    status: 'dnd',
+    activities: [
+      { name: 'Revengers', type: 3 }
+    ]
+  });
+
   const commands = [
-    {
-      name: "welcome",
-      description: "فتح لوحة تحكم نظام الترحيب",
-    },
+    { name: "welcome", description: "فتح لوحة تحكم نظام الترحيب" },
   ];
 
   client.application.commands
@@ -876,11 +879,6 @@ client.once("clientReady", () => {
     .catch(console.error);
 });
 
-// تشغيل البوت
-client.login(process.env.TOKEN).catch((error) => {
-  console.error("❌ فشل في تسجيل الدخول:", error.message);
-  process.exit(1);
-});
 // --- KEEP BOT ALIVE SERVER ---
 const express = require('express');
 const app = express();
@@ -892,4 +890,4 @@ app.get("/", (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`🌍 Web server is running on port ${PORT}`));
 // --- END SERVER SECTION ---
-
+client.login(process.env.TOKEN);
