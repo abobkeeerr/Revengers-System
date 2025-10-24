@@ -180,7 +180,8 @@ client.on("interactionCreate", async (interaction) => {
   if (!member) return interaction.reply({ content: "❌ لم يتم تحديد العضو!", ephemeral: true });
 
   // --- الرتبة المسموح لها ---
-  const ALLOWED_ROLE = ["1431275342374637721"]; // أي رتبة موجودة هنا يقدر يستخدم /accept و /verify
+  const ALLOWED_ROLE = ["1431275342374637721", "1424082528251281458", "1424033562742493254"];
+ // أي رتبة موجودة هنا يقدر يستخدم /accept و /verify
   function hasRolePermission(member) {
     return member.roles.cache.some(role => ALLOWED_ROLE.includes(role.id));
   }
@@ -199,7 +200,7 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (newName) await memberObj.setNickname(newName);
-    await interaction.reply({ content: `✅ تم التحقق من ${member.tag}`, ephemeral: true });
+    await interaction.reply({ content: `✅ تم تفعيل بنجاح ${member.tag}`, ephemeral: true });
   }
 
   if (interaction.commandName === "accept") {
@@ -212,7 +213,7 @@ client.on("interactionCreate", async (interaction) => {
     const ACCEPT_ROLE_ID = "1429212430222884935";
     await memberObj.roles.add(ACCEPT_ROLE_ID);
     if (newName) await memberObj.setNickname(newName);
-    await interaction.reply({ content: `✅ تم قبول ${member.tag}`, ephemeral: true });
+    await interaction.reply({ content: `✅ تم قبول بنجاح  ${member.tag}`, ephemeral: true });
   }
 
   if (interaction.commandName === "welcome") {
