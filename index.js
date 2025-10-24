@@ -1,5 +1,4 @@
-require("dotenv").config();
-// ✔️ ممتاز
+require('dotenv').config();
 
 const {
   Client,
@@ -29,6 +28,12 @@ const client = new Client({
     GatewayIntentBits.MessageContent,
   ],
 });
+const { Collection } = require('discord.js');
+client.commands = new Collection();
+
+// ✅ تحميل أمر acc.js
+const accCommand = require('./custom-commands/acc.js');
+client.commands.set(accCommand.data.name, accCommand);
 
 // تحميل الإعدادات
 let config;
@@ -868,6 +873,22 @@ client.once("ready", () => {
       { name: 'Revengers', type: 3 }
     ]
   });
+}); // ✅ هنا قفلنا ready
+
+// ✅ مستمع لتنفيذ أوامر Slash الجديدة (خارج ready)
+client.on('interactionCreate', async interaction => {
+    if (!interaction.isChatInputCommand()) return;
+
+    const command = client.commands.get(interaction.commandName);
+    if (!command) return;
+
+    try {
+        await command.execute(interaction);
+    } catch (error) {
+        console.error(error);
+        await interaction.reply({ content: 'حدث خطأ أثناء تنفيذ هذا الأمر ⚠️', ephemeral: true });
+    }
+});
 
   const commands = [
     { name: "welcome", description: "فتح لوحة تحكم نظام الترحيب" },
@@ -890,4 +911,19 @@ app.get("/", (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`🌍 Web server is running on port ${PORT}`));
 // --- END SERVER SECTION ---
-client.login(process.env.TOKEN);
+
+const TOKEN = process.env.TOKEN;
+
+// ✅ تسجيل الدخول أولاً
+client.login(TOKEN).then(() => {
+    console.log("✅ Discord bot connected!");
+
+    // ✅ ثم استدعاء الأوامر بعد نجاح الاتصال
+    require('./custom-commands/acc.js');
+}).catch(err => {
+    console.error("❌ فشل تسجيل الدخول:", err);
+});
+
+
+
+
