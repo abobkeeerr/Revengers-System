@@ -1,13 +1,10 @@
 require("dotenv").config();
-const { 
-  Client, 
-  GatewayIntentBits, 
-  EmbedBuilder, 
-  ActionRowBuilder, 
-  ButtonBuilder, 
-  ButtonStyle, 
-  PermissionFlagsBits, 
-  Collection 
+const {
+  Client,
+  GatewayIntentBits,
+  EmbedBuilder,
+  PermissionFlagsBits,
+  Collection,
 } = require("discord.js");
 const { readFileSync, writeFileSync, existsSync, mkdirSync } = require("fs");
 const path = require("path");
@@ -24,8 +21,9 @@ const client = new Client({
 client.commands = new Collection();
 
 // --- قاعدة البيانات ---
-const dbPath = path.join(__dirname, "database", "welcome.json");
-if (!existsSync(path.join(__dirname, "database"))) mkdirSync(path.join(__dirname, "database"));
+const dbDir = path.join(__dirname, "database");
+if (!existsSync(dbDir)) mkdirSync(dbDir);
+const dbPath = path.join(dbDir, "welcome.json");
 
 function readData() {
   try {
@@ -71,194 +69,133 @@ function writeData(data) {
   writeFileSync(dbPath, JSON.stringify(data, null, 2));
 }
 
-function addLog(action, userId) {
-  const data = readData();
-  data.logs.push({ action, userId, timestamp: new Date().toISOString() });
-  if (data.logs.length > 50) data.logs = data.logs.slice(-50);
-  writeData(data);
+// --- لوق الأوامر ---
+async function sendCommandLog(executor, target, command, guild) {
+  try {
+    const logChannelId = "1430367524922593474"; // ID channel
+    const logChannel = guild.channels.cache.get(logChannelId);
+    if (!logChannel) return;
+
+    // أولاً منشن العضو
+    await logChannel.send(`<@690687490805465119>`);
+
+    // بعدين الـ Embed
+    const embed = new EmbedBuilder()
+      .setTitle("Moderation Commands Logs")
+      .setColor("#bc1215")
+      .addFields(
+        { name: "Responsible Moderator", value: `<@${executor.id}>`, inline: true },
+        { name: "Member", value: `<@${target.id}>`, inline: true },
+        { name: "Command", value: `/${command}`, inline: true },
+        { name: "Time", value: new Date().toLocaleString("en-US") }
+      );
+
+    await logChannel.send({ embeds: [embed] });
+  } catch (err) {
+    console.error("Error sending command log:", err);
+  }
 }
 
-function isValidUrl(string) {
-  try { new URL(string); return true; } catch { return false; }
-}
-
-function processText(text, user, guild) {
-  return text
-    .replace(/{user.mention}/g, `<@${user.id}>`)
-    .replace(/{user.name}/g, user.username)
-    .replace(/{user.tag}/g, user.tag)
-    .replace(/{server.name}/g, guild.name)
-    .replace(/{member.count}/g, guild.memberCount.toString());
-}
-
-function hexToInt(hexColor) {
-  try { return parseInt(hexColor.replace("#", ""), 16); } catch { return 0x0099ff; }
-}
 
 // --- لوحة التحكم ---
-function createControlPanel(page = "main") {
-  const data = readData();
-  const color = hexToInt(data.color);
-
-  if (page === "logs") {
-    const logsEmbed = new EmbedBuilder()
-      .setTitle("📜 سجل التعديلات - الصفحة 1")
-      .setColor(color);
-
-    const recentLogs = data.logs.slice(-10).reverse();
-    logsEmbed.setDescription(
-      recentLogs.length
-        ? recentLogs.map((log, i) => `**${i + 1}.** ${new Date(log.timestamp).toLocaleString("ar-SA")} - ${log.action}`).join("\n")
-        : "لا يوجد سجلات حتى الآن"
-    );
-
-    return {
-      embeds: [logsEmbed],
-      components: [
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId("logs_prev").setLabel("السابق").setStyle(ButtonStyle.Secondary).setDisabled(true),
-          new ButtonBuilder().setCustomId("logs_next").setLabel("التالي").setStyle(ButtonStyle.Secondary).setDisabled(data.logs.length <= 10),
-          new ButtonBuilder().setCustomId("back_main").setLabel("العودة للرئيسية").setStyle(ButtonStyle.Primary)
-        ),
-      ],
-    };
+function hexToInt(hexColor) {
+  try {
+    return parseInt(hexColor.replace("#", ""), 16);
+  } catch {
+    return 0x0099ff;
   }
-
-  const embed = new EmbedBuilder()
-    .setTitle("لوحة التحكم: إعدادات الترحيب")
-    .setDescription("استخدم الأزرار أدناه لتخصيص رسالة الترحيب.")
-    .setColor(color);
-
-  if (data.thumbnail && isValidUrl(data.thumbnail)) embed.setThumbnail(data.thumbnail);
-  if (data.banner && isValidUrl(data.banner)) embed.setImage(data.banner);
-
-  embed.addFields(
-    { name: "الحالة", value: data.enabled ? "✅ مفعل" : "❌ معطل", inline: true },
-    { name: "القناة", value: data.channel ? `<#${data.channel}>` : "❌ غير محددة", inline: true },
-    { name: "الرتبة التلقائية", value: data.role ? `<@&${data.role}>` : "❌ غير محددة", inline: true },
-    { name: "الرسالة الخاصة", value: data.dm ? "✅ مفعلة" : "❌ معطلة", inline: true },
-    { name: "لون الرسالة", value: data.color || "#0099FF", inline: true }
-  );
-
-  return { embeds: [embed], components: createControlButtons() };
 }
 
-function createControlButtons() {
+function createControlPanel() {
   const data = readData();
-  return [
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("set_welcome").setLabel("📝 ضبط الترحيب").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId("set_channel").setLabel("📍 تحديد القناة").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId("show_variables").setLabel("💡 شرح المتغيرات").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId("set_color").setLabel("🎨 تغيير اللون").setStyle(ButtonStyle.Secondary)
-    ),
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("set_role").setLabel("🎭 منح رتبة تلقائية").setStyle(ButtonStyle.Danger),
-      new ButtonBuilder().setCustomId("preview").setLabel("👀 معاينة الرسالة").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId("toggle_dm").setLabel(data.dm ? "📩 إيقاف الرسائل الخاصة" : "📩 تفعيل الرسائل الخاصة").setStyle(data.dm ? ButtonStyle.Danger : ButtonStyle.Success),
-      new ButtonBuilder().setCustomId("show_logs").setLabel("📜 سجل الإعدادات").setStyle(ButtonStyle.Secondary)
-    ),
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("enable").setLabel("✅ تفعيل النظام").setStyle(ButtonStyle.Success).setDisabled(data.enabled),
-      new ButtonBuilder().setCustomId("disable").setLabel("❌ تعطيل النظام").setStyle(ButtonStyle.Danger).setDisabled(!data.enabled),
-      new ButtonBuilder().setCustomId("quick_setup").setLabel("⚡ الإعداد السريع").setStyle(ButtonStyle.Primary)
-    ),
-  ];
+  const embed = new EmbedBuilder()
+    .setTitle("Control Panel: Welcome Settings")
+    .setDescription("Use the buttons below to customize the welcome message.")
+    .setColor(hexToInt(data.color));
+
+  return { embeds: [embed], components: [] }; // أزرار يمكن إضافتها لاحقاً
 }
 
-async function updateControlPanel(interaction, page = "main") {
-  const panel = createControlPanel(page);
-  await interaction.editReply(panel);
-}
-
-// --- interactionCreate ---
+// --- التعامل مع التفاعلات ---
 client.on("interactionCreate", async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
 
-  const member = interaction.options.getUser("user");
-  const newName = interaction.options.getString("name");
-  if (!member) return interaction.reply({ content: "❌ لم يتم تحديد العضو!", ephemeral: true });
+  try {
+    const { commandName } = interaction;
+    const ALLOWED_ROLE = ["1431275342374637721", "1424082528251281458", "1424033562742493254"];
 
-  // --- الرتبة المسموح لها ---
-  const ALLOWED_ROLE = ["1431275342374637721", "1424082528251281458", "1424033562742493254"];
- // أي رتبة موجودة هنا يقدر يستخدم /accept و /verify
-  function hasRolePermission(member) {
-    return member.roles.cache.some(role => ALLOWED_ROLE.includes(role.id));
-  }
+    if (commandName === "welcome") {
+      if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
+        if (!interaction.replied && !interaction.deferred) {
+          return await interaction.reply({ content: "❌ You do not have permission", ephemeral: true });
+        }
+        return;
+      }
 
-  if (interaction.commandName === "verify") {
-    const memberObj = await interaction.guild.members.fetch(member.id);
-
-    if (!hasRolePermission(interaction.member)) {
-      return interaction.reply({ content: "❌ ليس لديك صلاحية لاستخدام هذا الأمر", ephemeral: true });
+      if (!interaction.replied && !interaction.deferred) {
+        return await interaction.reply(createControlPanel());
+      }
     }
 
-    const VERIFY_ROLE_IDS = ["1424033670116671548", "1424033662130982952"];
-    for (const roleId of VERIFY_ROLE_IDS) {
-      const role = interaction.guild.roles.cache.get(roleId);
-      if (role) await memberObj.roles.add(role);
+    if (["verify", "accept"].includes(commandName)) {
+      const member = interaction.options.getUser("user");
+      if (!member) {
+        if (!interaction.replied && !interaction.deferred) {
+          return await interaction.reply({ content: "❌ No member specified!", ephemeral: true });
+        }
+        return;
+      }
+
+      if (!interaction.member.roles.cache.some(r => ALLOWED_ROLE.includes(r.id))) {
+        if (!interaction.replied && !interaction.deferred) {
+          return await interaction.reply({ content: "❌ You do not have permission", ephemeral: true });
+        }
+        return;
+      }
+
+      // تأجيل الرد لتجنب مشكلة تكرار التفاعل
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.deferReply({ ephemeral: true });
+      }
+
+      const memberObj = await interaction.guild.members.fetch(member.id);
+
+      if (commandName === "verify") {
+        const VERIFY_ROLE_IDS = ["1424033670116671548", "1424033662130982952"];
+        for (const roleId of VERIFY_ROLE_IDS) {
+          const role = interaction.guild.roles.cache.get(roleId);
+          if (role) await memberObj.roles.add(role);
+        }
+      } else if (commandName === "accept") {
+        const ACCEPT_ROLE_ID = "1429212430222884935";
+        await memberObj.roles.add(ACCEPT_ROLE_ID);
+      }
+
+      await sendCommandLog(interaction.user, member, commandName, interaction.guild);
+
+      if (interaction.deferred) {
+        await interaction.editReply(`✅ ${commandName === "verify" ? "Verified" : "Accepted"} ${member.tag}`);
+      } else if (!interaction.replied) {
+        await interaction.reply({ content: `✅ ${commandName === "verify" ? "Verified" : "Accepted"} ${member.tag}`, ephemeral: true });
+      }
     }
-
-    if (newName) await memberObj.setNickname(newName);
-    await interaction.reply({ content: `✅ تم تفعيل بنجاح ${member.tag}`, ephemeral: true });
-  }
-
-  if (interaction.commandName === "accept") {
-    const memberObj = await interaction.guild.members.fetch(member.id);
-
-    if (!hasRolePermission(interaction.member)) {
-      return interaction.reply({ content: "❌ ليس لديك صلاحية لاستخدام هذا الأمر", ephemeral: true });
-    }
-
-    const ACCEPT_ROLE_ID = "1429212430222884935";
-    await memberObj.roles.add(ACCEPT_ROLE_ID);
-    if (newName) await memberObj.setNickname(newName);
-    await interaction.reply({ content: `✅ تم قبول بنجاح  ${member.tag}`, ephemeral: true });
-  }
-
-  if (interaction.commandName === "welcome") {
-    if (!(interaction.member.permissions.has(PermissionFlagsBits.Administrator)))
-      return interaction.reply({ content: "❌ ليس لديك صلاحية", ephemeral: true });
-    await interaction.reply(createControlPanel());
+  } catch (err) {
+    console.error("Error handling interaction:", err);
+    try {
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({ content: "❌ An error occurred", ephemeral: true });
+      } else if (interaction.deferred) {
+        await interaction.editReply("❌ An error occurred");
+      }
+    } catch {}
   }
 });
 
-// --- messageCreate للأوامر النصية القديمة ---
-client.on("messageCreate", async message => {
-  if (message.author.bot) return;
-  const PREFIX = "!";
-  if (!message.content.startsWith(PREFIX)) return;
-
-  const args = message.content.slice(PREFIX.length).trim().split(/ +/);
-  const command = args.shift().toLowerCase();
-  const member = message.mentions.members.first();
-  if (!member) return;
-  const newName = args.slice(1).join(" ");
-
-  if (command === "accept") {
-    const ACCEPT_ROLE_ID = "1429212430222884935";
-    await member.roles.add(ACCEPT_ROLE_ID);
-    if (newName) await member.setNickname(newName);
-  }
-
-  if (command === "verify") {
-    const VERIFY_ROLE_IDS = ["1424033670116671548", "1424033662130982952"];
-    for (const roleId of VERIFY_ROLE_IDS) {
-      const role = message.guild.roles.cache.get(roleId);
-      if (role) await member.roles.add(role);
-    }
-    if (newName) await member.setNickname(newName);
-  }
-});
-
-// --- جاهزية البوت وحالته ---
+// --- جاهزية البوت ---
 client.once("ready", () => {
   console.log(`✅ Bot is Ready! ${client.user.tag}`);
-
-  client.user.setPresence({
-    status: "dnd",
-    activities: [{ name: "revengers", type: 3 }]
-  });
+  client.user.setPresence({ status: "dnd", activities: [{ name: "revengers", type: 3 }] });
 });
 
+// --- تسجيل الدخول ---
 client.login(process.env.TOKEN);
